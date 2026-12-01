@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yaş Tahmini</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --zemin: #0f1115;
+    --kenar: #13161c;
+    --panel: #171a21;
+    --panel2: #1e222b;
+    --cizgi: #262b35;
+    --yazi: #e9ecf1;
+    --soluk: #8b93a3;
+    --yesil: #46c28a;
+    --mavi: #5aa9f2;
+    --turuncu: #f2a53a;
+    --kirmizi: #e5604f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: var(--zemin);
+    color: var(--yazi);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------------- Sol menu ---------------- */
+  nav {
+    background: var(--kenar);
+    border-right: 1px solid var(--cizgi);
+    display: flex; flex-direction: column;
+    padding: 22px 14px 16px;
+  }
+  .marka { display: flex; align-items: center; gap: 10px; padding: 0 8px 22px; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 9px; flex: none;
+    background: linear-gradient(145deg, #1f2a26, #142019);
+    border: 1px solid #2c3d35; position: relative;
+  }
+  .logo::before, .logo::after {
+    content: ""; position: absolute; width: 9px; height: 9px; border-color: var(--yesil); border-style: solid;
+  }
+  .logo::before { left: 7px; top: 7px; border-width: 2px 0 0 2px; border-radius: 2px 0 0 0; }
+  .logo::after { right: 7px; bottom: 7px; border-width: 0 2px 2px 0; border-radius: 0 0 2px 0; }
+  .marka b { font-size: 15px; display: block; }
+  .marka span { font-size: 11px; color: var(--soluk); }
+
+  .menu { display: flex; flex-direction: column; gap: 2px; }
+  .menu button {
+    all: unset; cursor: pointer;
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 10px; border-radius: 8px;
+    font-size: 14px; color: var(--soluk);
+  }
+  .menu button:hover { background: var(--panel); color: var(--yazi); }
+  .menu button.secili { background: var(--panel2); color: var(--yazi); }
+  .menu svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .nav-alt { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding: 0 6px; }
+  .durum { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--soluk); }
+  .durum .nokta { width: 8px; height: 8px; border-radius: 50%; background: #555c69; }
+  .durum.acik .nokta { background: var(--yesil); box-shadow: 0 0 0 3px rgba(70,194,138,0.2); }
+  .durum.hata .nokta { background: var(--kirmizi); }
+  .gizlilik { font-size: 11px; color: #6b7382; line-height: 1.45; }
+
+  /* ---------------- Icerik ---------------- */
+  .sayfa { display: none; height: 100vh; min-height: 0; padding: 22px 26px; flex-direction: column; gap: 18px; overflow-y: auto; }
+  .sayfa.gorunur { display: flex; }
+  .sayfa-baslik { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .sayfa-baslik h1 { margin: 0; font-size: 22px; font-weight: 700; }
+  .sayfa-baslik p { margin: 3px 0 0; font-size: 13px; color: var(--soluk); }
+
+  button.dugme {
+    font: inherit; font-size: 13px; font-weight: 600;
+    border: 1px solid var(--cizgi); background: var(--panel); color: var(--yazi);
+    padding: 9px 14px; border-radius: 9px; cursor: pointer;
+  }
+  button.dugme:hover { background: var(--panel2); }
+  button.ana { background: var(--yesil); border-color: var(--yesil); color: #0b1a12; }
+  button.ana:hover { filter: brightness(1.08); background: var(--yesil); }
+  button.durdur { background: transparent; border-color: var(--kirmizi); color: var(--kirmizi); }
+  button.durdur:hover { background: rgba(229,96,79,0.08); }
+
+  .kart { background: var(--panel); border: 1px solid var(--cizgi); border-radius: 14px; padding: 16px; }
+  .kart h3 {
+    margin: 0 0 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.9px;
+    text-transform: uppercase; color: var(--soluk);
+  }
+  .bos { color: var(--soluk); font-size: 14px; line-height: 1.5; }
+  .not { font-size: 12px; color: var(--soluk); line-height: 1.5; margin: 10px 0 0; }
+
+  /* ---------------- Canli demo ---------------- */
+  .demo-izgara { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; }
+  .sahne { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .kamera {
+    position: relative; flex: 1; min-height: 0;
+    background: #07080a; border-radius: 16px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--cizgi);
+  }
+  #ekran { width: 100%; height: 100%; object-fit: contain; display: none; }
+  .bekleme { text-align: center; padding: 24px; max-width: 420px; }
+  .bekleme .buyuk-logo { width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 16px; }
+  .bekleme .buyuk-logo::before, .bekleme .buyuk-logo::after { width: 16px; height: 16px; border-width: 3px; }
+  .bekleme .buyuk-logo::before { left: 13px; top: 13px; border-width: 3px 0 0 3px; }
+  .bekleme .buyuk-logo::after { right: 13px; bottom: 13px; border-width: 0 3px 3px 0; }
+  .bekleme h2 { margin: 0 0 8px; font-size: 20px; }
+  .bekleme p { margin: 0 0 20px; color: var(--soluk); font-size: 14px; line-height: 1.55; }
+  .ipucu {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+    background: rgba(15,17,21,0.8); padding: 8px 16px; border-radius: 999px;
+    font-size: 14px; display: none; white-space: nowrap;
+  }
+  .kontroller { display: flex; gap: 14px; align-items: center; }
+  .anahtar { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--soluk); cursor: pointer; }
+  .anahtar input { accent-color: var(--yesil); width: 15px; height: 15px; margin: 0; }
+  .bosluk { flex: 1; }
+  .olcum { font-size: 12px; color: var(--soluk); font-variant-numeric: tabular-nums; }
+
+  .yan { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; }
+  .kisi { padding: 12px 0; border-top: 1px solid var(--cizgi); }
+  .kisi:first-of-type { border-top: none; padding-top: 0; }
+  .kisi-ust { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--soluk); }
+  .kisi-ust .renk { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .yas { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 8px; }
+  .yas .sayi { font-size: 52px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .yas .birim { font-size: 16px; color: var(--soluk); }
+  .etiket { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(70,194,138,0.15); color: var(--yesil); }
+  .uyari { font-size: 18px; font-weight: 600; color: var(--turuncu); margin: 6px 0 8px; }
+  .cubuk { height: 4px; background: var(--cizgi); border-radius: 2px; overflow: hidden; }
+  .cubuk div { height: 100%; background: var(--yesil); transition: width 0.15s; }
+  .cubuk-yazi { font-size: 11px; color: var(--soluk); margin-top: 4px; }
+  #grafik { width: 100%; height: 130px; display: block; }
+
+  /* ---------------- Model ---------------- */
+  .istatistikler { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .istatistik .deger { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .istatistik .alt { font-size: 12px; color: var(--soluk); margin-top: 4px; }
+  .model-izgara { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grup-satir { display: grid; grid-template-columns: 52px 1fr 44px; gap: 10px; align-items: center; font-size: 13px; padding: 5px 0; }
+  .grup-satir .ad { color: var(--soluk); }
+  .grup-satir .bar { height: 10px; background: var(--cizgi); border-radius: 5px; overflow: hidden; }
+  .grup-satir .bar div { height: 100%; background: #5a6374; border-radius: 5px; }
+  .grup-satir.aktif .ad, .grup-satir.aktif .deger { color: var(--yazi); font-weight: 600; }
+  .grup-satir.aktif .bar div { background: var(--yesil); }
+  .grup-satir .deger { text-align: right; font-variant-numeric: tabular-nums; color: var(--soluk); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 600; color: var(--soluk); font-size: 12px; padding: 0 8px 8px 0; border-bottom: 1px solid var(--cizgi); }
+  td { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--cizgi); font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: none; }
+  tr.secili td { color: var(--yazi); }
+  tr.secili td:first-child { font-weight: 600; }
+  .rozet { font-size: 10px; font-weight: 700; letter-spacing: 0.5px; padding: 2px 7px; border-radius: 999px; background: rgba(70,194,138,0.15); color: var(--yesil); margin-left: 6px; vertical-align: 1px; }
+  td.soluk { color: var(--soluk); }
+
+  /* ---------------- Hakkinda ---------------- */
+  .hakkinda-izgara { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; align-items: start; }
+  .metin p { font-size: 14px; line-height: 1.65; margin: 0 0 12px; color: #c9ced8; }
+  .metin p:last-child { margin-bottom: 0; }
+  .adimlar { display: flex; flex-direction: column; gap: 12px; }
+  .adim { display: grid; grid-template-columns: 28px 1fr; gap: 10px; font-size: 13px; line-height: 1.5; color: #c9ced8; }
+  .adim .no { width: 24px; height: 24px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--cizgi); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--yesil); }
+  .ekip { display: flex; gap: 10px; flex-wrap: wrap; }
+  .uye { display: flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--cizgi); padding: 6px 12px 6px 6px; border-radius: 999px; font-size: 13px; }
+  .uye .bas { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: #24302b; color: var(--yesil); }
+  ul.liste { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.65; color: #c9ced8; }
+
+  /* Acilis ekrani */
+  #acilis {
+    position: fixed; inset: 0; z-index: 10; background: var(--zemin);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    transition: opacity 0.35s;
+  }
+  #acilis.gizli { opacity: 0; pointer-events: none; }
+  #acilis .buyuk-logo { width: 72px; height: 72px; border-radius: 18px; }
+  #acilis .buyuk-logo::before { left: 15px; top: 15px; width: 18px; height: 18px; border-width: 3px 0 0 3px; }
+  #acilis .buyuk-logo::after { right: 15px; bottom: 15px; width: 18px; height: 18px; border-width: 0 3px 3px 0; }
+  #acilis b { font-size: 20px; }
+  #acilis span { font-size: 13px; color: var(--soluk); }
+  .yukleniyor { width: 160px; height: 3px; background: var(--cizgi); border-radius: 2px; overflow: hidden; }
+  .yukleniyor div { width: 40%; height: 100%; background: var(--yesil); border-radius: 2px; animation: kay 1.1s ease-in-out infinite; }
+  @keyframes kay { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+
+  /* Tam ekranda sadece kamera */
+  .sahne:fullscreen { background: #000; padding: 0; }
+  .sahne:fullscreen .kamera { border-radius: 0; border: none; }
+  .sahne:fullscreen .kontroller { display: none; }
+</style>
+</head>
+<body>
+
+<div id="acilis">
+  <div class="logo buyuk-logo"></div>
+  <b>Yaş Tahmini</b>
+  <span id="acilisYazi">Model yükleniyor...</span>
+  <div class="yukleniyor"><div></div></div>
+</div>
+
+<!-- ======================= SOL MENU ======================= -->
+<nav>
+  <div class="marka">
+    <div class="logo"></div>
+    <div><b>Yaş Tahmini</b><span>CNN · MobileNetV2</span></div>
+  </div>
+  <div class="menu">
+    <button data-sayfa="demo" class="secili">
+      <svg viewBox="0 0 24 24"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Canlı demo
+    </button>
+    <button data-sayfa="model">
+      <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Model
+    </button>
+    <button data-sayfa="hakkinda">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>Hakkında
+    </button>
+  </div>
+  <div class="nav-alt">
+    <div class="durum" id="durum"><span class="nokta"></span><span id="durumYazi">Kamera kapalı</span></div>
+    <div class="gizlilik">Görüntü kaydedilmez. Kareler yalnızca bu bilgisayarda işlenir.</div>
+  </div>
+</nav>
+
+<!-- ======================= CANLI DEMO ======================= -->
+<main class="sayfa gorunur" id="demo">
+  <div class="sayfa-baslik">
+    <div><h1>Canlı demo</h1><p>Kameraya bakın, tahmin edilen yaş yüzünüzün yanında görünsün.</p></div>
+    <button class="dugme ana" id="baslat">Başlat</button>
+  </div>
+  <div class="demo-izgara">
+    <section class="sahne" id="sahne">
+      <div class="kamera">
+        <canvas id="ekran"></canvas>
+        <div class="bekleme" id="bekleme">
+          <div class="logo buyuk-logo"></div>
+          <h2>Kameranın önüne geçin</h2>
+          <p>Düz bakın ya da başınızı hafifçe sağa sola çevirin. Model ortalama 6 yaş civarında yanılır; en iyi sonuç iyi ışıkta ve kameradan yaklaşık bir kol boyu uzakta alınır.</p>
+          <button class="dugme ana" id="baslatBuyuk">Kamerayı başlat</button>
+        </div>
+        <div class="ipucu" id="ipucu">Kameraya düz bakın</div>
+      </div>
+      <div class="kontroller">
+        <label class="anahtar"><input type="checkbox" id="ayna" checked> Ayna görüntü</label>
+        <label class="anahtar"><input type="checkbox" id="kutular" checked> Yüz çerçevesi</label>
+        <span class="bosluk"></span>
+        <span class="olcum" id="olcum"></span>
+        <button class="dugme" id="tamEkran">Tam ekran</button>
+      </div>
+    </section>
+
+    <div class="yan">
+      <div class="kart">
+        <h3>Sonuç</h3>
+        <div id="kisiler"><div class="bos">Kamera başlatılınca bulunan yüzler burada görünecek.</div></div>
+      </div>
+      <div class="kart">
+        <h3>Tahmin geçmişi · Kişi <span id="grafikKisi">1</span></h3>
+        <canvas id="grafik"></canvas>
+        <p class="not">Son 15 karenin ortalaması. Çizginin düzleşmesi tahminin oturduğunu gösterir.</p>
+      </div>
+      <div class="kart">
+        <h3>Yaş grubuna göre hata</h3>
+        <div id="gruplarKucuk"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ======================= MODEL ======================= -->
+<main class="sayfa" id="model">
+  <div class="sayfa-baslik">
+    <div><h1>Model</h1><p>UTKFace test setindeki sonuçlar (3.556 yüz).</p></div>
+  </div>
+
+  <div class="istatistikler">
+    <div class="kart istatistik"><h3>Test MAE</h3><div class="deger" id="sMae">-</div><div class="alt">ortalama mutlak hata, yaş</div></div>
+    <div class="kart istatistik"><h3>Referans</h3><div class="deger" id="sRef">-</div><div class="alt">hep medyan yaşı (29) tahmin etmek</div></div>
+    <div class="kart istatistik"><h3>İyileşme</h3><div class="deger" id="sIyi">-</div><div class="alt">referansa göre hata azalması</div></div>
+    <div class="kart istatistik"><h3>Veri</h3><div class="deger">23.704</div><div class="alt">yüz, 0–116 yaş</div></div>
+  </div>
+
+  <div class="model-izgara">
+    <div class="kart">
+      <h3>Üç modelin karşılaştırması</h3>
+      <table>
+        <thead><tr><th>Model</th><th>Test MAE</th><th>Eğitim</th><th>Boyut</th></tr></thead>
+        <tbody>
+          <tr class="secili"><td>MobileNetV2<span class="rozet">DEMO</span></td><td>6,36</td><td>18,2 dk</td><td>25,7 MB</td></tr>
+          <tr><td>EfficientNetB0</td><td>6,28</td><td>19,3 dk</td><td>32,9 MB</td></tr>
+          <tr><td>ResNet50</td><td>5,55</td><td>25,6 dk</td><td>216,8 MB</td></tr>
+        </tbody>
+      </table>
+      <p class="not">ResNet50 en düşük hatayı verdi ama yaklaşık 8 kat büyük. Demo laptopta canlı çalışacağı için küçük ve hızlı olan MobileNetV2 seçildi; EfficientNetB0 ile farkı 0,1 yaştan az.</p>
+    </div>
+    <div class="kart">
+      <h3>Yaş grubuna göre hata (MobileNetV2)</h3>
+      <div id="gruplarBuyuk"></div>
+      <p class="not">Model tahminleri verinin yoğun olduğu 20–35 bandına doğru çekiyor: gençleri biraz yaşlı, 36 yaş üstünü olduğundan genç tahmin ediyor. 65+ grubunda test setinde yalnızca 255 kişi var.</p>
+    </div>
+  </div>
+
+  <div class="kart">
+    <h3>Mimari ve eğitim</h3>
+    <div class="adimlar">
+      <div class="adim"><span class="no">1</span><span>Yüz 224×224'e getirilir. ImageNet'te önceden eğitilmiş MobileNetV2 omurgası yüzden özellik çıkarır.</span></div>
+      <div class="adim"><span class="no">2</span><span>Üstte GlobalAveragePooling → Dense (256) → Dropout (0,3) → tek nöron. Tek nöron yaşı doğrudan bir sayı olarak verir (regresyon).</span></div>
+      <div class="adim"><span class="no">3</span><span>Önce omurga dondurularak üst katmanlar eğitildi (1e-3), sonra son 30 katman açılarak ince ayar yapıldı (1e-5). Kayıp fonksiyonu MAE.</span></div>
+    </div>
+  </div>
+</main>
+
+<!-- ======================= HAKKINDA ======================= -->
+<main class="sayfa" id="hakkinda">
+  <div class="sayfa-baslik">
+    <div><h1>Hakkında</h1><p>Yapay Sinir Ağları dersi ekip projesi.</p></div>
+  </div>
+  <div class="hakkinda-izgara">
+    <div class="kart metin">
+      <h3>Proje</h3>
+      <p>Bu uygulama, bir yüz fotoğrafından kişinin yaşını tahmin eden bir evrişimli sinir ağının (CNN) canlı demosudur. Model, UTKFace veri setindeki yaklaşık 23 bin yüzle transfer öğrenme kullanılarak eğitildi ve sonuçlar yaş gruplarına göre analiz edildi.</p>
+      <p>Kamera görüntüsünde yüz Haar cascade ile bulunur, kırpılıp modele verilir. Sayının her karede zıplamaması için son 15 tahminin ortalaması gösterilir. İki kişi aynı anda takip edilebilir.</p>
+      <h3 style="margin-top:18px">Ekip</h3>
+      <div class="ekip">
+        <div class="uye"><span class="bas">C</span>Canan Erva Aydın</div>
+        <div class="uye"><span class="bas">Z</span>Zeinour Tsitak</div>
+        <div class="uye"><span class="bas">S</span>Samira Ece Küçükberber</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="kart">
+        <h3>Sınırlılıklar</h3>
+        <ul class="liste">
+          <li>Tahmin yalnızca uygun mesafede gösterilir; çok yakın ya da uzak yüzlerde model şaşıyor.</li>
+          <li>Karanlık ortam ve gözlük tahmini birkaç yaş oynatabilir.</li>
+          <li>Tam profilde yüz bulunamayabilir.</li>
+          <li>51 yaş üstünde hata belirgin şekilde artıyor; veri setinde yaşlı yüz az.</li>
+        </ul>
+      </div>
+      <div class="kart">
+        <h3>Gizlilik</h3>
+        <ul class="liste">
+          <li>Görüntü kaydedilmez, internete gönderilmez.</li>
+          <li>Her kare yalnızca anlık tahmin için bu bilgisayarda işlenir.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const RENKLER = ["#46c28a", "#5aa9f2"];          // kisi 1, kisi 2
+const TURUNCU = "#f2a53a";
+const GENISLIK = 640;                           // sunucuya giden karenin genisligi (mesafe bandi buna gore)
+
+const $ = id => document.getElementById(id);
+const fmt = (v, b = 1) => v.toFixed(b).replace(".", ",");
+
+const ekran = $("ekran");
+const ctx = ekran.getContext("2d");
+const gizli = document.createElement("canvas"); // sunucuya gonderilen kare
+const gctx = gizli.getContext("2d");
+const video = document.createElement("video");
+video.playsInline = true; video.muted = true;
+
+let akis = null, calisiyor = false, sonYuzler = [], bilgi = null;
+let fps = 0, sonZaman = 0, grafikId = null, aktifGrup = null;
+const gecmis = {};                              // kisi id -> [{t, yas}]
+
+// ---------------- Menu ----------------
+document.querySelectorAll(".menu button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".menu button").forEach(x => x.classList.toggle("secili", x === b));
+  document.querySelectorAll(".sayfa").forEach(s => s.classList.toggle("gorunur", s.id === b.dataset.sayfa));
+  if (b.dataset.sayfa === "demo") grafikCiz();
+});
+
+// Pencere kapaninca programin da kapanmasi icin sunucuya duzenli sinyal
+const nabiz = () => fetch("/nabiz", { method: "POST" }).catch(() => {});
+nabiz(); setInterval(nabiz, 2000);
+window.addEventListener("pagehide", () => navigator.sendBeacon("/kapat"));
+
+// ---------------- Model bilgisi ----------------
+// Model arka planda yukleniyor; hazir olana kadar acilis ekrani gorunur
+async function hazirBekle() {
+  while (true) {
+    try {
+      const b = await (await fetch("/bilgi")).json();
+      if (b.hata) { $("acilisYazi").textContent = "Model yüklenemedi: " + b.hata; return; }
+      if (b.hazir) { bilgiYukle(b); $("acilis").classList.add("gizli"); return; }
+    } catch (e) {}
+    await new Promise(r => setTimeout(r, 400));
+  }
+}
+hazirBekle();
+
+function bilgiYukle(b) {
+  bilgi = b;
+  $("sMae").textContent = fmt(b.test_mae, 2);
+  $("sRef").textContent = fmt(b.referans_mae, 2);
+  $("sIyi").textContent = "%" + Math.round((1 - b.test_mae / b.referans_mae) * 100);
+  gruplariCiz();
+}
+
+function gruplariCiz() {
+  if (!bilgi) return;
+  const degerler = Object.values(bilgi.grup_mae).filter(v => v !== null);
+  const enBuyuk = Math.max(...degerler, 1);
+  const html = Object.entries(bilgi.grup_mae).map(([ad, v]) => `
+    <div class="grup-satir ${ad === aktifGrup ? "aktif" : ""}">
+      <span class="ad">${ad}</span>
+      <span class="bar"><div style="width:${v === null ? 0 : v / enBuyuk * 100}%"></div></span>
+      <span class="deger">${v === null ? "-" : fmt(v, 2)}</span>
+    </div>`).join("");
+  $("gruplarKucuk").innerHTML = html;
+  $("gruplarBuyuk").innerHTML = html;
+}
+
+// ---------------- Kamera ----------------
+async function baslat() {
+  try {
+    akis = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+  } catch (e) {
+    durumGoster("hata", "Kameraya erişilemedi");
+    $("bekleme").querySelector("p").textContent =
+      "Kameraya erişilemedi. Pencerenin kamera iznini ve Sistem Ayarları > Gizlilik > Kamera'yı kontrol edin.";
+    return;
+  }
+  video.srcObject = akis;
+  await video.play();
+  const oran = video.videoHeight / video.videoWidth;
+  ekran.width = gizli.width = GENISLIK;
+  ekran.height = gizli.height = Math.round(GENISLIK * oran);
+  $("bekleme").style.display = "none";
+  ekran.style.display = "block";
+  calisiyor = true;
+  $("baslat").textContent = "Durdur";
+  $("baslat").className = "dugme durdur";
+  await fetch("/sifirla", { method: "POST" });
+  Object.keys(gecmis).forEach(k => delete gecmis[k]);
+  requestAnimationFrame(ciz);
+  tahminDongusu();
+}
+
+function durdur() {
+  calisiyor = false;
+  if (akis) akis.getTracks().forEach(t => t.stop());
+  akis = null; sonYuzler = []; aktifGrup = null;
+  ekran.style.display = "none";
+  $("bekleme").style.display = "block";
+  $("ipucu").style.display = "none";
+  $("baslat").textContent = "Başlat";
+  $("baslat").className = "dugme ana";
+  $("olcum").textContent = "";
+  durumGoster("", "Kamera kapalı");
+  kisileriGoster([]);
+  gruplariCiz();
+}
+
+function kareyiCiz(c, hedef) {
+  c.save();
+  if ($("ayna").checked) { c.translate(hedef.width, 0); c.scale(-1, 1); }
+  c.drawImage(video, 0, 0, hedef.width, hedef.height);
+  c.restore();
+}
+
+// Sunucuya kare gonder, cevap gelince bir sonrakini gonder (kuyruk birikmez)
+async function tahminDongusu() {
+  while (calisiyor) {
+    kareyiCiz(gctx, gizli);
+    const blob = await new Promise(r => gizli.toBlob(r, "image/jpeg", 0.85));
+    try {
+      const cevap = await fetch("/tahmin", { method: "POST", body: blob });
+      const veri = await cevap.json();
+      if (!calisiyor) break;
+      sonYuzler = veri.yuzler || [];
+      const simdi = performance.now();
+      if (sonZaman) fps = fps ? 0.85 * fps + 0.15 * (1000 / (simdi - sonZaman)) : 1000 / (simdi - sonZaman);
+      sonZaman = simdi;
+      $("olcum").textContent = `${fps.toFixed(0)} tahmin/sn · ${Math.round(veri.sure_ms)} ms`;
+      durumGoster("acik", "Çalışıyor");
+      sonuclariIsle(sonYuzler);
+    } catch (e) {
+      durumGoster("hata", "Sunucuya ulaşılamadı");
+      await new Promise(r => setTimeout(r, 1000));
+    }
+  }
+}
+
+// ---------------- Kamera uzerine cizim ----------------
+function ciz() {
+  if (!calisiyor) return;
+  kareyiCiz(ctx, ekran);
+  if ($("kutular").checked) sonYuzler.forEach(yuzCiz);
+  $("ipucu").style.display = sonYuzler.length ? "none" : "block";
+  requestAnimationFrame(ciz);
+}
+
+function yuzCiz(f) {
+  const renk = (f.durum === "yakin" || f.durum === "uzak") ? TURUNCU : RENKLER[(f.id - 1) % 2];
+  const L = f.w * 0.22;
+  ctx.strokeStyle = renk; ctx.lineWidth = 3; ctx.lineCap = "round";
+  [[f.x, f.y, 1, 1], [f.x + f.w, f.y, -1, 1], [f.x, f.y + f.h, 1, -1], [f.x + f.w, f.y + f.h, -1, -1]]
+    .forEach(([kx, ky, dx, dy]) => {
+      ctx.beginPath(); ctx.moveTo(kx + dx * L, ky); ctx.lineTo(kx, ky); ctx.lineTo(kx, ky + dy * L); ctx.stroke();
+    });
+
+  let yazi;
+  if (f.durum === "hazir") yazi = `${Math.round(f.yas)} yaş`;
+  else if (f.durum === "olcum") yazi = "Ölçülüyor...";
+  else yazi = f.durum === "yakin" ? "Biraz yaklaşın" : "Biraz uzaklaşın";
+
+  ctx.font = `600 ${f.durum === "hazir" ? 22 : 16}px -apple-system, Helvetica, Arial, sans-serif`;
+  const g = ctx.measureText(yazi).width + 24, y2 = f.durum === "hazir" ? 36 : 30;
+  const kx = Math.min(Math.max(f.x + f.w / 2 - g / 2, 4), ekran.width - g - 4);
+  let ky = f.y - y2 - 8;
+  if (ky < 4) ky = f.y + f.h + 8;
+  ctx.fillStyle = "rgba(15,17,21,0.82)";
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(kx, ky, g, y2, 8) : ctx.rect(kx, ky, g, y2);
+  ctx.fill();
+  ctx.fillStyle = renk;
+  ctx.textBaseline = "middle"; ctx.textAlign = "center";
+  ctx.fillText(yazi, kx + g / 2, ky + y2 / 2 + 1);
+  ctx.textAlign = "left";
+}
+
+// ---------------- Yan panel ----------------
+function sonuclariIsle(yuzler) {
+  const simdi = performance.now() / 1000;
+  yuzler.forEach(f => {
+    if (f.durum !== "hazir") return;
+    (gecmis[f.id] = gecmis[f.id] || []).push({ t: simdi, yas: f.yas });
+    gecmis[f.id] = gecmis[f.id].filter(p => simdi - p.t <= 30);
+  });
+  kisileriGoster(yuzler);
+  const ilk = yuzler.find(f => f.durum === "hazir") || yuzler[0];
+  const yeniGrup = ilk ? ilk.grup : null;
+  if (yeniGrup !== aktifGrup) { aktifGrup = yeniGrup; gruplariCiz(); }
+  grafikCiz(ilk ? ilk.id : null);
+}
+
+function kisileriGoster(yuzler) {
+  if (!yuzler.length) {
+    $("kisiler").innerHTML = `<div class="bos">${calisiyor ? "Yüz bulunamadı. Kameraya düz bakın." :
+      "Kamera başlatılınca bulunan yüzler burada görünecek."}</div>`;
+    return;
+  }
+  $("kisiler").innerHTML = yuzler.map(f => {
+    const renk = RENKLER[(f.id - 1) % 2];
+    let govde;
+    if (f.durum === "hazir") {
+      govde = `<div class="yas"><span class="sayi">${Math.round(f.yas)}</span><span class="birim">yaş</span>
+               <span class="etiket">Grup ${f.grup}</span></div>`;
+    } else if (f.durum === "olcum") {
+      govde = `<div class="uyari" style="color:var(--yazi)">Ölçülüyor...</div>`;
+    } else {
+      govde = `<div class="uyari">${f.durum === "yakin" ? "Biraz yaklaşın" : "Biraz uzaklaşın"}</div>`;
+    }
+    const kare = Math.round(f.ilerleme * 15);
+    return `<div class="kisi">
+      <div class="kisi-ust"><span><span class="renk" style="background:${renk}"></span>Kişi ${f.id}</span>
+        <span>${f.durum === "hazir" ? "± " + fmt(bilgi ? bilgi.test_mae : 6.4) + " yaş" : ""}</span></div>
+      ${govde}
+      <div class="cubuk"><div style="width:${f.ilerleme * 100}%"></div></div>
+      <div class="cubuk-yazi">${f.durum === "yakin" || f.durum === "uzak"
+        ? "Uygun mesafede tahmin başlar" : `Ortalamaya giren kare: ${kare}/15`}</div>
+    </div>`;
+  }).join("");
+}
+
+function grafikCiz(id) {
+  if (id === undefined) id = grafikId; else grafikId = id;
+  const c = $("grafik"), g = c.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  const W = c.clientWidth, H = c.clientHeight;
+  if (!W) return;
+  c.width = W * dpr; c.height = H * dpr; g.scale(dpr, dpr);
+  g.clearRect(0, 0, W, H);
+  if (id !== null) $("grafikKisi").textContent = id;
+  const n = id !== null ? (gecmis[id] || []) : [];
+  if (n.length < 2) {
+    g.fillStyle = "#8b93a3"; g.font = "13px -apple-system, Helvetica, Arial";
+    g.fillText("Tahmin oturunca çizgi burada görünür", 0, H / 2);
+    return;
+  }
+  const yaslar = n.map(p => p.yas);
+  const alt = Math.floor(Math.min(...yaslar) - 3), ust = Math.ceil(Math.max(...yaslar) + 3);
+  const son = n[n.length - 1].t, t0 = Math.max(son - 30, n[0].t), aralik = Math.max(son - t0, 1);
+  const X = t => 30 + (t - t0) / aralik * (W - 34);
+  const Y = v => 6 + (1 - (v - alt) / (ust - alt)) * (H - 22);
+  g.strokeStyle = "#262b35"; g.fillStyle = "#8b93a3"; g.font = "11px -apple-system, Helvetica, Arial";
+  g.lineWidth = 1;
+  [alt, Math.round((alt + ust) / 2), ust].forEach(v => {
+    g.beginPath(); g.moveTo(30, Y(v)); g.lineTo(W, Y(v)); g.stroke();
+    g.fillText(v, 0, Y(v) + 4);
+  });
+  g.strokeStyle = RENKLER[(id - 1) % 2]; g.lineWidth = 2; g.lineJoin = "round";
+  g.beginPath();
+  n.forEach((p, i) => i ? g.lineTo(X(p.t), Y(p.yas)) : g.moveTo(X(p.t), Y(p.yas)));
+  g.stroke();
+}
+
+function durumGoster(sinif, yazi) {
+  $("durum").className = "durum " + sinif;
+  $("durumYazi").textContent = yazi;
+}
+
+// ---------------- Dugmeler ----------------
+$("baslat").onclick = () => calisiyor ? durdur() : baslat();
+$("baslatBuyuk").onclick = baslat;
+$("ayna").onchange = () => { fetch("/sifirla", { method: "POST" }); Object.keys(gecmis).forEach(k => delete gecmis[k]); };
+$("tamEkran").onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else $("sahne").requestFullscreen();
+};
+document.addEventListener("keydown", e => {
+  if (!$("demo").classList.contains("gorunur")) return;
+  if (e.key === "f") $("tamEkran").click();
+  if (e.key === " ") { e.preventDefault(); $("baslat").click(); }
+});
+document.addEventListener("contextmenu", e => e.preventDefault());   // uygulama gibi: sag tik menusu yok
+window.addEventListener("resize", () => grafikCiz());
+grafikCiz(null);
+</script>
+</body>
+</html>
