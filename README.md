@@ -2,6 +2,8 @@
 
 Team project for the Artificial Neural Networks (Yapay Sinir Ağları) course by Canan Erva Aydın, Zeinour Tsitak and Samira Ece Küçükberber. A MobileNetV2 model, trained with transfer learning on the UTKFace dataset, estimates the age of faces in a live camera feed. Model training and analysis are in the team's main Kaggle notebook; this repository contains two versions of the live demo: a desktop app that runs on a laptop and a phone version that can be added to an iPhone as an app.
 
+**Phone version (live):** https://cananerva.github.io/cnn-age-estimation/
+
 > **Note on language:** This README is in English, but the code comments, variable names, file names and the user interface are in Turkish.
 
 ## Files
