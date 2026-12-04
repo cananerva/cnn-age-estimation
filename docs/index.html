@@ -367,13 +367,16 @@ $("kurulumKapat").onclick = () => { $("kurulum").style.display = "none"; oturumY
 // ---------------- Yukleme ----------------
 const bekle = ms => new Promise(r => setTimeout(r, ms));
 
-// OpenCV.js sayfaya async yukleniyor; surume gore cv bir nesne ya da Promise olabilir
-async function opencvHazir() {
-  while (typeof window.cv === "undefined") await bekle(100);
-  let c = window.cv;
-  if (c instanceof Promise || typeof c.then === "function") c = await c;
-  if (!c.Mat) await new Promise(r => { c.onRuntimeInitialized = r; });
-  return c;
+// OpenCV.js sayfaya async yukleniyor. Onun nesnesi "then" metodu tasidigi icin await edilirse ya da
+// async fonksiyondan dondurulurse tarayici sonsuz donguye girip sayfayi donduruyor. Bu yuzden
+// sadece hazir olup olmadigi yoklanir ve nesne dogrudan degiskene atanir.
+async function opencvBekle() {
+  const t0 = performance.now();
+  while (!(window.cv && window.cv.Mat && window.cv.CascadeClassifier)) {
+    if (performance.now() - t0 > 60000) throw new Error("Yüz bulucu (OpenCV) yüklenemedi");
+    await bekle(100);
+  }
+  cv = window.cv;
 }
 
 let beklenenTest = null, testFarki = null;
@@ -413,7 +416,7 @@ async function yukle() {
 
     // Yuz bulucu: masaustu demodaki ayni Haar cascade dosyasi
     $("baslangicYazi").textContent = "Yüz bulucu hazırlanıyor...";
-    cv = await opencvHazir();
+    await opencvBekle();
     const xml = new Uint8Array(await (await fetch("haarcascade_frontalface_default.xml")).arrayBuffer());
     try { cv.FS_unlink("/yuz.xml"); } catch (e) {}
     cv.FS_createDataFile("/", "yuz.xml", xml, true, false, false);
