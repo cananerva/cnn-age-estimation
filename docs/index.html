@@ -223,7 +223,7 @@
       <button id="varsayilan">Varsayılan</button>
       <button id="panelKapat" class="ana-k">Tamam</button>
     </div>
-    <p class="panel-not">Yüz, masaüstü demodaki gibi Haar cascade ile bulunur ve aynı ayarlarla kırpılır (kırpma payı 0,30; yüz genişliği 190–220 piksel). Ayarlar bu telefonda saklanır.</p>
+    <p class="panel-not">Yüz, masaüstü demodaki gibi Haar cascade ile bulunur ve aynı ayarlarla kırpılır (kırpma payı 0,30; uzun kenarı 640 piksele küçültülmüş görüntüde yüz genişliği 190–220 piksel). Ayarlar bu telefonda saklanır.</p>
   </div>
 </section>
 
@@ -305,12 +305,20 @@
 
 <div id="testSonuc"></div>
 
+<script>
+// Bir hata olursa gri/bos ekran yerine ne oldugunu yaz
+function hataGoster(m) {
+  var y = document.getElementById("baslangicYazi");
+  if (y) y.textContent = "Hata: " + m + " Sayfayı yenileyip tekrar deneyin.";
+}
+window.addEventListener("error", function (e) { hataGoster((e.message || "bilinmeyen hata") + (e.filename ? " (" + e.filename.split("/").pop() + ")" : "")); });
+window.addEventListener("unhandledrejection", function (e) { hataGoster(String(e.reason && e.reason.message || e.reason)); });
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/tf-backend-wasm.min.js"></script>
-<script async src="https://docs.opencv.org/4.10.0/opencv.js"></script>
 <script type="module">
 // ---------------- Ayarlar (masaustu demodaki app.py ile ayni) ----------------
-const GENISLIK = 640;          // kare masaustundeki gibi 640 piksel genislige indirilir
+const UZUN_KENAR = 640;        // kare masaustundeki 640x480 gibi uzun kenari 640 piksel olacak sekilde kucultulur
 const VARSAYILAN = { pay: 0.3, mesafe: true };
 const AYAR = {
   pay: 0.3,                    // yuz kutusunun etrafina eklenen kirpma payi (app.py: PAY)
@@ -370,6 +378,19 @@ const bekle = ms => new Promise(r => setTimeout(r, ms));
 // OpenCV.js sayfaya async yukleniyor. Onun nesnesi "then" metodu tasidigi icin await edilirse ya da
 // async fonksiyondan dondurulurse tarayici sonsuz donguye girip sayfayi donduruyor. Bu yuzden
 // sadece hazir olup olmadigi yoklanir ve nesne dogrudan degiskene atanir.
+// OpenCV (~10 MB) model hazir olduktan sonra indirilir; ikisi ayni anda bellege binmesin
+function opencvIndir() {
+  return new Promise((tamam, hata) => {
+    if (window.cv) return tamam();
+    const s = document.createElement("script");
+    s.src = "https://docs.opencv.org/4.10.0/opencv.js";
+    s.async = true;
+    s.onload = () => tamam();
+    s.onerror = () => hata(new Error("Yüz bulucu (OpenCV) indirilemedi. İnternet bağlantısını kontrol edin."));
+    document.head.appendChild(s);
+  });
+}
+
 async function opencvBekle() {
   const t0 = performance.now();
   while (!(window.cv && window.cv.Mat && window.cv.CascadeClassifier)) {
@@ -416,6 +437,7 @@ async function yukle() {
 
     // Yuz bulucu: masaustu demodaki ayni Haar cascade dosyasi
     $("baslangicYazi").textContent = "Yüz bulucu hazırlanıyor...";
+    await opencvIndir();
     await opencvBekle();
     const xml = new Uint8Array(await (await fetch("haarcascade_frontalface_default.xml")).arrayBuffer());
     try { cv.FS_unlink("/yuz.xml"); } catch (e) {}
@@ -446,12 +468,15 @@ function kendiniTestEt() {
 }
 
 // ---------------- Yuz bulma ve kirpma (app.py'deki isle / yuz_kirp ile ayni) ----------------
-// Kaynak (video ya da test icin resim) 640 genislige indirilip kare tuvaline cizilir
+// Kaynak (video ya da test icin resim) uzun kenari 640 olacak sekilde kucultulup kare tuvaline cizilir.
+// Telefon dik tutuldugunda da laptoptaki 640x480 ile ayni olcek elde edilir; boylece 190-220 piksel
+// araligi laptoptaki gibi yaklasik bir kol boyu mesafeye denk gelir.
 function kareyiHazirla(kaynak, kaynakG, kaynakY) {
-  const Y = Math.round(GENISLIK * kaynakY / kaynakG);
-  if (kare.width !== GENISLIK || kare.height !== Y) { kare.width = GENISLIK; kare.height = Y; }
-  kctx.drawImage(kaynak, 0, 0, GENISLIK, Y);
-  return cv.matFromImageData(kctx.getImageData(0, 0, GENISLIK, Y));     // RGBA
+  const olcek = UZUN_KENAR / Math.max(kaynakG, kaynakY);
+  const G = Math.round(kaynakG * olcek), Y = Math.round(kaynakY * olcek);
+  if (kare.width !== G || kare.height !== Y) { kare.width = G; kare.height = Y; }
+  kctx.drawImage(kaynak, 0, 0, G, Y);
+  return cv.matFromImageData(kctx.getImageData(0, 0, G, Y));     // RGBA
 }
 
 // app.py: CASCADE.detectMultiScale(gri, scaleFactor=1.1, minNeighbors=5, minSize=(80, 80))
@@ -591,16 +616,19 @@ function isle(rgba) {
 
 // ---------------- Cizim ----------------
 function ciz() {
-  const W = kare.width, H = kare.height;
+  // Ekran kameranin kendi cozunurlugunde cizilir; yuz kutulari kucuk kareden buna olceklenir
+  const W = video.videoWidth || kare.width, H = video.videoHeight || kare.height;
+  if (!W || !H) return;
   if (ekran.width !== W || ekran.height !== H) { ekran.width = W; ekran.height = H; }
+  const o = W / kare.width;
   ctx.save();
   if (onYuz) { ctx.translate(W, 0); ctx.scale(-1, 1); }       // on kamerada ayna gibi goster
   ctx.drawImage(video, 0, 0, W, H);
   ctx.restore();
   for (const f of sonYuzler) {
     const renk = (f.durum === "yakin" || f.durum === "uzak") ? TURUNCU : RENKLER[(f.id - 1) % 2];
-    const x = onYuz ? W - f.x - f.w : f.x, y = f.y, k = f.w, L = k * 0.22;
-    ctx.strokeStyle = renk; ctx.lineWidth = 4; ctx.lineCap = "round";
+    const k = f.w * o, x = onYuz ? W - (f.x + f.w) * o : f.x * o, y = f.y * o, L = k * 0.22;
+    ctx.strokeStyle = renk; ctx.lineWidth = 4 * Math.max(1, o); ctx.lineCap = "round";
     [[x, y, 1, 1], [x + k, y, -1, 1], [x, y + k, 1, -1], [x + k, y + k, -1, -1]].forEach(([kx, ky, dx, dy]) => {
       ctx.beginPath(); ctx.moveTo(kx + dx * L, ky); ctx.lineTo(kx, ky); ctx.lineTo(kx, ky + dy * L); ctx.stroke();
     });
