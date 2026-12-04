@@ -277,9 +277,8 @@ const AYAR = {
   pay: 0.3,                    // yuz kutusunun etrafina eklenen kirpma payi (app.py: PAY)
   mesafe: true,                // uygun mesafe disinda tahmin yapma
   // Uygun mesafe: 640 genislikte yuz genisligi (piksel) bu merkezin etrafindaysa tahmin yapilir.
-  // 205 -> 190-220 (masaustundeki BANT_MIN/BANT_MAX, uzak); buyudukce telefon daha yakinda tutulabilir.
-  // Varsayilan 222 (206-238): uzak ayardan bir tik yakin.
-  bantMerkez: 222,
+  // 205 -> 190-220: masaustundeki BANT_MIN/BANT_MAX ile ayni; denemelerde en dogru sonucu veren ayar.
+  bantMerkez: 205,
   gecmis: 15,                  // ortalamasi alinan tahmin sayisi
   minKare: 5,                  // sayi gostermeden once beklenen tahmin sayisi
   maksYuz: 2,
