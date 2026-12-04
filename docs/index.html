@@ -210,7 +210,7 @@
       <div class="olcumler">
         Modelin gördüğü görüntü<br>
         Anlık tahmin: <b id="hamTahmin">-</b><br>
-        Yüz oranı: <b id="yuzOrani">-</b><br>
+        Yüz genişliği: <b id="yuzOrani">-</b><br>
         Hesaplama: <b id="hesaplama">-</b>
       </div>
     </div>
@@ -218,16 +218,12 @@
       <label>Kırpma payı <span id="payDeger"></span></label>
       <input type="range" id="payAyar" min="0.05" max="0.6" step="0.05">
     </div>
-    <div class="kaydirici">
-      <label>Kutu ölçeği <span id="olcekDeger"></span></label>
-      <input type="range" id="olcekAyar" min="0.8" max="1.6" step="0.05">
-    </div>
     <label class="secim"><input type="checkbox" id="mesafeAyar"> Mesafe sınırını kullan (dışındayken tahmin yapma)</label>
     <div class="panel-alt">
       <button id="varsayilan">Varsayılan</button>
       <button id="panelKapat" class="ana-k">Tamam</button>
     </div>
-    <p class="panel-not">Yaşını bildiğin biriyle dene: önizlemede yüz, eğitim verisindeki gibi kareyi çene ile alın arası dolduracak şekilde görünmeli. Ayarlar bu telefonda saklanır.</p>
+    <p class="panel-not">Yüz, masaüstü demodaki gibi Haar cascade ile bulunur ve aynı ayarlarla kırpılır (kırpma payı 0,30; yüz genişliği 190–220 piksel). Ayarlar bu telefonda saklanır.</p>
   </div>
 </section>
 
@@ -267,7 +263,7 @@
   <div class="kart metin">
     <h3>Proje</h3>
     <p>Bir yüz fotoğrafından kişinin yaşını tahmin eden evrişimli sinir ağı (CNN). UTKFace veri setindeki yaklaşık 23 bin yüzle, ImageNet'te önceden eğitilmiş MobileNetV2 üzerinde transfer öğrenme ile eğitildi.</p>
-    <p>Bu sürümde model tamamen telefonda çalışır: yüz bulunur, kırpılır ve modele verilir. Sayının zıplamaması için son 15 tahminin ortalaması gösterilir.</p>
+    <p>Bu sürümde model tamamen telefonda çalışır: yüz masaüstü demodaki gibi Haar cascade ile bulunur, aynı ayarlarla kırpılır ve modele verilir. Sayının zıplamaması için son 15 tahminin ortalaması gösterilir.</p>
   </div>
   <div class="kart">
     <h3>Ekip</h3>
@@ -311,25 +307,24 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/tf-backend-wasm.min.js"></script>
+<script async src="https://docs.opencv.org/4.10.0/opencv.js"></script>
 <script type="module">
-import { FilesetResolver, FaceDetector } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
-
-// ---------------- Ayarlar ----------------
-const VARSAYILAN = { pay: 0.3, kutuOlcek: 1.15, mesafe: true };
+// ---------------- Ayarlar (masaustu demodaki app.py ile ayni) ----------------
+const GENISLIK = 640;          // kare masaustundeki gibi 640 piksel genislige indirilir
+const VARSAYILAN = { pay: 0.3, mesafe: true };
 const AYAR = {
-  pay: 0.3,            // masaustundeki gibi yuz kutusunun etrafina eklenen kirpma payi
-  kutuOlcek: 1.15,     // MediaPipe kutusu Haar kutusundan dar; egitimdeki kirpmaya yaklastirmak icin
-  mesafe: true,        // uygun mesafe disinda tahmin yapma
-  uygunMin: 0.30,      // yuz genisligi / goruntunun kisa kenari: bu araliktaysa tahmin yapilir
-  uygunMax: 0.46,      // masaustundeki 220 piksel / 480 sinirinin karsiligi; daha yakin yuzleri model genc tahmin ediyor
-  gecmis: 15,          // ortalamasi alinan tahmin sayisi
-  minKare: 5,          // sayi gostermeden once beklenen tahmin sayisi
+  pay: 0.3,                    // yuz kutusunun etrafina eklenen kirpma payi (app.py: PAY)
+  mesafe: true,                // uygun mesafe disinda tahmin yapma
+  bantMin: 190,                // app.py: BANT_MIN (640 genislikte yuz genisligi, piksel)
+  bantMax: 220,                // app.py: BANT_MAX
+  gecmis: 15,                  // ortalamasi alinan tahmin sayisi
+  minKare: 5,                  // sayi gostermeden once beklenen tahmin sayisi
   maksYuz: 2,
   kayipMax: 10,
 };
 // Kullanicinin ayar panelinde sectigi degerler telefonda saklanir
-try { Object.assign(AYAR, JSON.parse(localStorage.getItem("yasAyar") || "{}")); } catch (e) {}
-function ayarKaydet() { try { localStorage.setItem("yasAyar", JSON.stringify({ pay: AYAR.pay, kutuOlcek: AYAR.kutuOlcek, mesafe: AYAR.mesafe })); } catch (e) {} }
+try { Object.assign(AYAR, JSON.parse(localStorage.getItem("yasAyarHaar") || "{}")); } catch (e) {}
+function ayarKaydet() { try { localStorage.setItem("yasAyarHaar", JSON.stringify({ pay: AYAR.pay, mesafe: AYAR.mesafe })); } catch (e) {} }
 
 const GRUP_MAE = { "0-12": 4.21, "13-19": null, "20-35": 4.54, "36-50": null, "51-65": 10.24, "65+": 12.48 };
 const GRUPLAR = [[12, "0-12"], [19, "13-19"], [35, "20-35"], [50, "36-50"], [65, "51-65"], [200, "65+"]];
@@ -338,14 +333,13 @@ const TURUNCU = "#f2a53a";
 
 const $ = id => document.getElementById(id);
 const ekran = $("ekran"), ctx = ekran.getContext("2d");
-const kirpTuval = document.createElement("canvas");
-kirpTuval.width = kirpTuval.height = 224;
-const kctx = kirpTuval.getContext("2d", { willReadFrequently: true });
+const kare = document.createElement("canvas");           // 640 genislikteki islenen kare
+const kctx = kare.getContext("2d", { willReadFrequently: true });
 const video = document.createElement("video");
 video.setAttribute("playsinline", ""); video.muted = true; video.autoplay = true;
 
-let model = null, dedektor = null, akis = null, onYuz = true, calisiyor = false;
-let takipler = [], sonrakiId = 1, sonYuzler = [], aktifGrup = null, sonOran = null;
+let model = null, cv = null, siniflandirici = null, akis = null, onYuz = true, calisiyor = false;
+let takipler = [], sonrakiId = 1, sonYuzler = [], aktifGrup = null, sonGenislik = null;
 
 // ---------------- Menu ----------------
 document.querySelectorAll(".sekmeler button").forEach(b => b.onclick = () => {
@@ -365,22 +359,42 @@ gruplariCiz();
 // iPhone Safari'de ve henuz ana ekrana eklenmemisse kurulum ipucu
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const uygulamaModu = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
-if (ios && !uygulamaModu && !sessionStorageGet("kurulumKapandi")) $("kurulum").style.display = "block";
-$("kurulumKapat").onclick = () => { $("kurulum").style.display = "none"; sessionStorageSet("kurulumKapandi", "1"); };
-function sessionStorageGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
-function sessionStorageSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+function oturumOku(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+function oturumYaz(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+if (ios && !uygulamaModu && !oturumOku("kurulumKapandi")) $("kurulum").style.display = "block";
+$("kurulumKapat").onclick = () => { $("kurulum").style.display = "none"; oturumYaz("kurulumKapandi", "1"); };
 
 // ---------------- Yukleme ----------------
+const bekle = ms => new Promise(r => setTimeout(r, ms));
+
+// OpenCV.js sayfaya async yukleniyor; surume gore cv bir nesne ya da Promise olabilir
+async function opencvHazir() {
+  while (typeof window.cv === "undefined") await bekle(100);
+  let c = window.cv;
+  if (c instanceof Promise || typeof c.then === "function") c = await c;
+  if (!c.Mat) await new Promise(r => { c.onRuntimeInitialized = r; });
+  return c;
+}
+
+let beklenenTest = null, testFarki = null;
+function testTahmini() {
+  const veri = new Float32Array(224 * 224 * 3);
+  let k = 0;
+  for (let i = 0; i < 224; i++) for (let j = 0; j < 224; j++) for (let c = 0; c < 3; c++)
+    veri[k++] = 0.5 + 0.5 * Math.sin(0.05 * i + 0.07 * j + 1.3 * c);
+  return tf.tidy(() => model.predict(tf.tensor4d(veri, [1, 224, 224, 3]).mul(2).sub(1)).dataSync()[0]);
+}
+
 async function yukle() {
   try {
     try { tf.wasm.setWasmPaths("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/"); } catch (e) {}
     try { await tf.setBackend("webgl"); } catch (e) { await tf.setBackend("cpu"); }
     await tf.ready();
     model = await tf.loadLayersModel("model/model.json", {
-      onProgress: p => { $("ilerleme").style.width = (p * 70) + "%"; }
+      onProgress: p => { $("ilerleme").style.width = (p * 60) + "%"; }
     });
-    // Bazi iPhone'larda WebGL dusuk hassasiyetle hesapliyor ve tahmin kayiyor.
-    // Sabit test goruntusunun sonucu Python'dakinden sapiyorsa daha hassas arka uca gecilir.
+    // Bazi telefonlarda WebGL dusuk hassasiyetle hesapliyor; sabit test goruntusunun sonucu
+    // Python'dakinden sapiyorsa daha hassas arka uca gecilir
     $("baslangicYazi").textContent = "Model kontrol ediliyor...";
     beklenenTest = (await (await fetch("model/test.json")).json()).beklenen;
     testFarki = Math.abs(testTahmini() - beklenenTest);
@@ -394,17 +408,18 @@ async function yukle() {
         } catch (e) { console.warn(arka, e); }
       }
     }
-    $("ilerleme").style.width = "80%";
     tf.tidy(() => model.predict(tf.zeros([1, 224, 224, 3])));         // isinma
+    $("ilerleme").style.width = "70%";
+
+    // Yuz bulucu: masaustu demodaki ayni Haar cascade dosyasi
     $("baslangicYazi").textContent = "Yüz bulucu hazırlanıyor...";
-    const dosyalar = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
-    dedektor = await FaceDetector.createFromOptions(dosyalar, {
-      baseOptions: {
-        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
-        delegate: "CPU",
-      },
-      runningMode: "VIDEO", minDetectionConfidence: 0.5,
-    });
+    cv = await opencvHazir();
+    const xml = new Uint8Array(await (await fetch("haarcascade_frontalface_default.xml")).arrayBuffer());
+    try { cv.FS_unlink("/yuz.xml"); } catch (e) {}
+    cv.FS_createDataFile("/", "yuz.xml", xml, true, false, false);
+    siniflandirici = new cv.CascadeClassifier();
+    if (!siniflandirici.load("yuz.xml")) throw new Error("Haar cascade yüklenemedi");
+
     $("ilerleme").style.width = "100%";
     $("baslangicYazi").textContent = "Kameraya düz bakın ya da kamerayı bir arkadaşınıza çevirin. Model ortalama 6 yaş civarında yanılır.";
     $("baslat").disabled = false;
@@ -416,27 +431,64 @@ async function yukle() {
 }
 yukle();
 
-// Python'daki modelle ayni sabit test goruntusu (0-1 araliginda); sonucu test.json'daki degerle karsilastirilir
-let beklenenTest = null, testFarki = null;
-function testTahmini() {
-  const veri = new Float32Array(224 * 224 * 3);
-  let k = 0;
-  for (let i = 0; i < 224; i++) for (let j = 0; j < 224; j++) for (let c = 0; c < 3; c++)
-    veri[k++] = 0.5 + 0.5 * Math.sin(0.05 * i + 0.07 * j + 1.3 * c);
-  return tf.tidy(() => model.predict(tf.tensor4d(veri, [1, 224, 224, 3]).mul(2).sub(1)).dataSync()[0]);
-}
-
-// Adres sonuna ?test eklenince sonucu ekranda gosterir
-async function kendiniTestEt() {
-  const beklenen = beklenenTest;
+// Adres sonuna ?test eklenince model kontrolunun sonucunu ekranda gosterir
+function kendiniTestEt() {
   const sonuc = testTahmini();
-  const fark = Math.abs(sonuc - beklenen);
+  const fark = Math.abs(sonuc - beklenenTest);
   const kutu = $("testSonuc");
   kutu.style.display = "block";
-  kutu.textContent = `Test: tarayıcı ${sonuc.toFixed(3)} · Python ${beklenen.toFixed(3)} · fark ${fark.toFixed(4)} · ${fark < 0.05 ? "BAŞARILI" : "HATALI"} (${tf.getBackend()})`;
+  kutu.textContent = `Test: tarayıcı ${sonuc.toFixed(3)} · Python ${beklenenTest.toFixed(3)} · fark ${fark.toFixed(4)} · ${fark < 0.05 ? "BAŞARILI" : "HATALI"} (${tf.getBackend()})`;
   kutu.style.borderColor = fark < 0.05 ? "#46c28a" : "#e5604f";
   console.log(kutu.textContent);
 }
+
+// ---------------- Yuz bulma ve kirpma (app.py'deki isle / yuz_kirp ile ayni) ----------------
+// Kaynak (video ya da test icin resim) 640 genislige indirilip kare tuvaline cizilir
+function kareyiHazirla(kaynak, kaynakG, kaynakY) {
+  const Y = Math.round(GENISLIK * kaynakY / kaynakG);
+  if (kare.width !== GENISLIK || kare.height !== Y) { kare.width = GENISLIK; kare.height = Y; }
+  kctx.drawImage(kaynak, 0, 0, GENISLIK, Y);
+  return cv.matFromImageData(kctx.getImageData(0, 0, GENISLIK, Y));     // RGBA
+}
+
+// app.py: CASCADE.detectMultiScale(gri, scaleFactor=1.1, minNeighbors=5, minSize=(80, 80))
+function yuzleriBul(rgba) {
+  const gri = new cv.Mat(), yuzler = new cv.RectVector();
+  cv.cvtColor(rgba, gri, cv.COLOR_RGBA2GRAY);
+  siniflandirici.detectMultiScale(gri, yuzler, 1.1, 5, 0, new cv.Size(80, 80), new cv.Size(0, 0));
+  const liste = [];
+  for (let i = 0; i < yuzler.size(); i++) { const r = yuzler.get(i); liste.push({ x: r.x, y: r.y, w: r.width, h: r.height }); }
+  gri.delete(); yuzler.delete();
+  return liste.sort((a, b) => b.w * b.h - a.w * a.h).slice(0, AYAR.maksYuz);   // en buyuk yuzler
+}
+
+// app.py yuz_kirp: kenarlara siyah pay ekle, yuz + pay kadar kare kirp, 224x224'e getir
+function kirpVeTahminEt(rgba, f) {
+  const padX = Math.trunc(f.w * AYAR.pay), padY = Math.trunc(f.h * AYAR.pay);
+  const kenar = Math.max(padX, padY);
+  const genis = new cv.Mat(), kirpik224 = new cv.Mat(), rgb = new cv.Mat();
+  cv.copyMakeBorder(rgba, genis, kenar, kenar, kenar, kenar, cv.BORDER_CONSTANT, new cv.Scalar(0, 0, 0, 255));
+  const x = f.x + kenar, y = f.y + kenar;
+  const bolge = genis.roi(new cv.Rect(x - padX, y - padY, f.w + 2 * padX, f.h + 2 * padY));
+  cv.resize(bolge, kirpik224, new cv.Size(224, 224), 0, 0, cv.INTER_LINEAR);
+  cv.cvtColor(kirpik224, rgb, cv.COLOR_RGBA2RGB);
+  const veri = new Float32Array(rgb.data);                              // 0-255, RGB
+  if (panelAcik) {
+    const onizleme = $("onizleme").getContext("2d");
+    onizleme.putImageData(new ImageData(new Uint8ClampedArray(kirpik224.data), 224, 224), 0, 0);
+  }
+  bolge.delete(); genis.delete(); kirpik224.delete(); rgb.delete();
+  // app.py: /255 ile 0-1; modelin ic on islemesi 0-1 -> -1..1 (donusturulen modelde burada yapiliyor)
+  return tf.tidy(() => model.predict(tf.tensor4d(veri, [1, 224, 224, 3]).div(127.5).sub(1)).dataSync()[0]);
+}
+
+// Test icin: bir resimdeki yuzleri bulup tek karelik ham tahminleri dondurur (konsoldan kullanilir)
+window.yasTestResim = (resim) => {
+  const rgba = kareyiHazirla(resim, resim.naturalWidth || resim.width, resim.naturalHeight || resim.height);
+  const sonuc = yuzleriBul(rgba).map(f => ({ ...f, tahmin: kirpVeTahminEt(rgba, f) }));
+  rgba.delete();
+  return { kare: [kare.width, kare.height], yuzler: sonuc };
+};
 
 // ---------------- Kamera ----------------
 async function kameraAc() {
@@ -447,7 +499,6 @@ async function kameraAc() {
   });
   video.srcObject = akis;
   await video.play();
-  ekran.width = video.videoWidth; ekran.height = video.videoHeight;
   takipler = []; sonrakiId = 1;
 }
 
@@ -455,7 +506,7 @@ $("baslat").onclick = async () => {
   try {
     await kameraAc();
   } catch (e) {
-    $("baslangicYazi").textContent = "Kameraya erişilemedi. Ayarlar > Safari > Kamera iznini kontrol edin.";
+    $("baslangicYazi").textContent = "Kameraya erişilemedi. Tarayıcının kamera iznini kontrol edin.";
     return;
   }
   $("baslangic").style.display = "none";
@@ -474,10 +525,11 @@ $("kameraDegistir").onclick = async () => {
 let sonZaman = -1;
 function dongu() {
   if (!calisiyor) return;
-  if (video.readyState >= 2 && video.currentTime !== sonZaman) {
+  if (video.readyState >= 2 && video.videoWidth && video.currentTime !== sonZaman) {
     sonZaman = video.currentTime;
-    const sonuc = dedektor.detectForVideo(video, performance.now());
-    sonYuzler = isle(sonuc.detections || []);
+    const rgba = kareyiHazirla(video, video.videoWidth, video.videoHeight);
+    sonYuzler = isle(rgba);
+    rgba.delete();
     sonuclariGoster(sonYuzler);
   }
   ciz();
@@ -486,38 +538,37 @@ function dongu() {
 
 function yasGrubu(y) { for (const [s, ad] of GRUPLAR) if (y <= s) return ad; return "65+"; }
 
-function isle(tespitler) {
-  const W = video.videoWidth, H = video.videoHeight, kisa = Math.min(W, H);
-  const kutular = tespitler.map(d => {
-    const b = d.boundingBox;
-    const kenar = Math.max(b.width, b.height) * AYAR.kutuOlcek;
-    return { cx: b.originX + b.width / 2, cy: b.originY + b.height / 2, k: kenar };
-  }).sort((a, b) => b.k - a.k).slice(0, AYAR.maksYuz);
-
+// app.py isle() ile ayni takip ve mesafe mantigi
+function isle(rgba) {
   const eslesen = new Set(), sonuc = [];
-  for (const kt of kutular) {
+  for (const f of yuzleriBul(rgba)) {
+    const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
     let takip = null, enIyi = Infinity;
     for (const t of takipler) {
       if (eslesen.has(t.id)) continue;
-      const m = Math.hypot(t.cx - kt.cx, t.cy - kt.cy);
-      if (m < enIyi && m < Math.max(kt.k, 60)) { takip = t; enIyi = m; }
+      const m = Math.hypot(t.cx - cx, t.cy - cy);
+      if (m < enIyi && m < Math.max(f.w, 60)) { takip = t; enIyi = m; }
     }
     if (!takip) {
       if (takipler.length >= AYAR.maksYuz) continue;
       takip = { id: sonrakiId++, gecmis: [], kayip: 0 };
       takipler.push(takip);
     }
-    Object.assign(takip, { cx: kt.cx, cy: kt.cy, kayip: 0 });
+    Object.assign(takip, { cx, cy, kayip: 0 });
     eslesen.add(takip.id);
 
-    const yuz = { id: takip.id, cx: kt.cx, cy: kt.cy, k: kt.k };
-    const oran = kt.k / kisa;
-    sonOran = oran;
-    if (AYAR.mesafe && (oran < AYAR.uygunMin || oran > AYAR.uygunMax)) {
+    const yuz = { id: takip.id, ...f };
+    sonGenislik = f.w;
+    if (AYAR.mesafe && (f.w < AYAR.bantMin || f.w > AYAR.bantMax)) {
       takip.gecmis = [];
-      Object.assign(yuz, { durum: oran < AYAR.uygunMin ? "yakin" : "uzak", ilerleme: 0 });
+      Object.assign(yuz, { durum: f.w < AYAR.bantMin ? "yakin" : "uzak", ilerleme: 0 });
     } else {
-      takip.gecmis.push(tahminEt(kt));
+      const tahmin = kirpVeTahminEt(rgba, f);
+      if (panelAcik) {
+        $("hamTahmin").textContent = tahmin.toFixed(1);
+        $("yuzOrani").textContent = `${f.w} px (uygun ${AYAR.bantMin}–${AYAR.bantMax})`;
+      }
+      takip.gecmis.push(tahmin);
       if (takip.gecmis.length > AYAR.gecmis) takip.gecmis.shift();
       const ilerleme = takip.gecmis.length / AYAR.gecmis;
       if (takip.gecmis.length < AYAR.minKare) Object.assign(yuz, { durum: "olcum", ilerleme });
@@ -526,6 +577,8 @@ function isle(tespitler) {
         Object.assign(yuz, { durum: "hazir", yas, grup: yasGrubu(yas), ilerleme });
       }
     }
+    if (panelAcik && yuz.durum && (yuz.durum === "yakin" || yuz.durum === "uzak"))
+      $("yuzOrani").textContent = `${f.w} px (uygun ${AYAR.bantMin}–${AYAR.bantMax})`;
     sonuc.push(yuz);
   }
   takipler.forEach(t => { if (!eslesen.has(t.id)) t.kayip++; });
@@ -533,66 +586,18 @@ function isle(tespitler) {
   return sonuc;
 }
 
-// Yuzu kare olarak kirpar (kenara tasan kisimlar siyah kalir), 224x224'e getirip modele verir
-function tahminEt(kt) {
-  const s = kt.k * (1 + 2 * AYAR.pay);
-  const sx = kt.cx - s / 2, sy = kt.cy - s / 2;
-  kctx.fillStyle = "#000"; kctx.fillRect(0, 0, 224, 224);
-  const x1 = Math.max(0, sx), y1 = Math.max(0, sy);
-  const x2 = Math.min(video.videoWidth, sx + s), y2 = Math.min(video.videoHeight, sy + s);
-  if (x2 > x1 && y2 > y1) {
-    const o = 224 / s;
-    kctx.drawImage(video, x1, y1, x2 - x1, y2 - y1, (x1 - sx) * o, (y1 - sy) * o, (x2 - x1) * o, (y2 - y1) * o);
-  }
-  const tahmin = tf.tidy(() => {
-    const x = tf.browser.fromPixels(kirpTuval).toFloat().div(127.5).sub(1).expandDims(0);
-    return model.predict(x).dataSync()[0];
-  });
-  if (panelAcik) {
-    $("onizleme").getContext("2d").drawImage(kirpTuval, 0, 0);
-    $("hamTahmin").textContent = tahmin.toFixed(1);
-    $("yuzOrani").textContent = sonOran.toFixed(2) + (AYAR.mesafe ? ` (uygun ${AYAR.uygunMin}–${AYAR.uygunMax})` : "");
-  }
-  return tahmin;
-}
-
-// ---------------- Ayar paneli ----------------
-let panelAcik = false;
-function paneliDoldur() {
-  $("payAyar").value = AYAR.pay; $("payDeger").textContent = AYAR.pay.toFixed(2);
-  $("olcekAyar").value = AYAR.kutuOlcek; $("olcekDeger").textContent = AYAR.kutuOlcek.toFixed(2);
-  $("mesafeAyar").checked = AYAR.mesafe;
-  $("hesaplama").textContent = `${tf.getBackend()} · test farkı ${testFarki === null ? "-" : testFarki.toFixed(3)}`;
-}
-function ayarDegisti() {
-  AYAR.pay = parseFloat($("payAyar").value);
-  AYAR.kutuOlcek = parseFloat($("olcekAyar").value);
-  AYAR.mesafe = $("mesafeAyar").checked;
-  takipler.forEach(t => t.gecmis = []);        // eski ayarla yapilan tahminler ortalamaya karismasin
-  ayarKaydet(); paneliDoldur();
-}
-$("ayarDugme").onclick = () => {
-  panelAcik = !panelAcik;
-  $("ayarPanel").style.display = panelAcik ? "block" : "none";
-  $("sonucAlani").style.visibility = panelAcik ? "hidden" : "visible";
-  paneliDoldur();
-};
-$("panelKapat").onclick = () => { panelAcik = true; $("ayarDugme").onclick(); };
-$("varsayilan").onclick = () => { Object.assign(AYAR, VARSAYILAN); $("payAyar").value = AYAR.pay; $("olcekAyar").value = AYAR.kutuOlcek; $("mesafeAyar").checked = AYAR.mesafe; ayarDegisti(); };
-["payAyar", "olcekAyar", "mesafeAyar"].forEach(id => $(id).addEventListener("input", ayarDegisti));
-
 // ---------------- Cizim ----------------
 function ciz() {
-  const W = ekran.width;
+  const W = kare.width, H = kare.height;
+  if (ekran.width !== W || ekran.height !== H) { ekran.width = W; ekran.height = H; }
   ctx.save();
-  if (onYuz) { ctx.translate(W, 0); ctx.scale(-1, 1); }
-  ctx.drawImage(video, 0, 0, W, ekran.height);
+  if (onYuz) { ctx.translate(W, 0); ctx.scale(-1, 1); }       // on kamerada ayna gibi goster
+  ctx.drawImage(video, 0, 0, W, H);
   ctx.restore();
-  const olcek = W / 640;
   for (const f of sonYuzler) {
     const renk = (f.durum === "yakin" || f.durum === "uzak") ? TURUNCU : RENKLER[(f.id - 1) % 2];
-    const cx = onYuz ? W - f.cx : f.cx, x = cx - f.k / 2, y = f.cy - f.k / 2, k = f.k, L = k * 0.22;
-    ctx.strokeStyle = renk; ctx.lineWidth = 4 * olcek; ctx.lineCap = "round";
+    const x = onYuz ? W - f.x - f.w : f.x, y = f.y, k = f.w, L = k * 0.22;
+    ctx.strokeStyle = renk; ctx.lineWidth = 4; ctx.lineCap = "round";
     [[x, y, 1, 1], [x + k, y, -1, 1], [x, y + k, 1, -1], [x + k, y + k, -1, -1]].forEach(([kx, ky, dx, dy]) => {
       ctx.beginPath(); ctx.moveTo(kx + dx * L, ky); ctx.lineTo(kx, ky); ctx.lineTo(kx, ky + dy * L); ctx.stroke();
     });
@@ -622,6 +627,29 @@ function sonuclariGoster(yuzler) {
   const g = ilk ? ilk.grup : null;
   if (g !== aktifGrup) { aktifGrup = g; gruplariCiz(); }
 }
+
+// ---------------- Ayar paneli ----------------
+let panelAcik = false;
+function paneliDoldur() {
+  $("payAyar").value = AYAR.pay; $("payDeger").textContent = AYAR.pay.toFixed(2);
+  $("mesafeAyar").checked = AYAR.mesafe;
+  $("hesaplama").textContent = `${tf.getBackend()} · test farkı ${testFarki === null ? "-" : testFarki.toFixed(3)}`;
+}
+function ayarDegisti() {
+  AYAR.pay = parseFloat($("payAyar").value);
+  AYAR.mesafe = $("mesafeAyar").checked;
+  takipler.forEach(t => t.gecmis = []);        // eski ayarla yapilan tahminler ortalamaya karismasin
+  ayarKaydet(); paneliDoldur();
+}
+$("ayarDugme").onclick = () => {
+  panelAcik = !panelAcik;
+  $("ayarPanel").style.display = panelAcik ? "block" : "none";
+  $("sonucAlani").style.visibility = panelAcik ? "hidden" : "visible";
+  paneliDoldur();
+};
+$("panelKapat").onclick = () => { panelAcik = true; $("ayarDugme").onclick(); };
+$("varsayilan").onclick = () => { Object.assign(AYAR, VARSAYILAN); $("payAyar").value = AYAR.pay; $("mesafeAyar").checked = AYAR.mesafe; ayarDegisti(); };
+["payAyar", "mesafeAyar"].forEach(id => $(id).addEventListener("input", ayarDegisti));
 
 // Uygulama arka plana gecince kamerayi durdur, geri gelince ac
 document.addEventListener("visibilitychange", async () => {
