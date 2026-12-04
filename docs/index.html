@@ -143,6 +143,29 @@
   .sekmeler button.secili { color: var(--yesil); }
   .sekmeler svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
+  /* Ayar paneli */
+  .ust-dugmeler { display: flex; gap: 8px; }
+  #ayarPanel {
+    position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 4; display: none;
+    background: rgba(23,26,33,0.95); border: 1px solid var(--cizgi); border-radius: 18px; padding: 16px;
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); max-height: 70%; overflow-y: auto;
+  }
+  #ayarPanel h3 { margin: 0 0 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.9px; text-transform: uppercase; color: var(--soluk); }
+  .onizleme { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+  #onizleme { width: 112px; height: 112px; border-radius: 10px; background: #000; flex: none; }
+  .olcumler { font-size: 13px; color: #c9ced8; line-height: 1.7; font-variant-numeric: tabular-nums; }
+  .olcumler b { color: var(--yazi); }
+  .kaydirici { margin: 10px 0; }
+  .kaydirici label { display: flex; justify-content: space-between; font-size: 13px; color: var(--soluk); margin-bottom: 6px; }
+  .kaydirici label span { color: var(--yazi); font-variant-numeric: tabular-nums; }
+  .kaydirici input[type=range] { width: 100%; accent-color: var(--yesil); }
+  .secim { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c9ced8; margin: 12px 0; }
+  .secim input { accent-color: var(--yesil); width: 18px; height: 18px; margin: 0; }
+  .panel-alt { display: flex; gap: 10px; margin-top: 8px; }
+  .panel-alt button { flex: 1; border: 1px solid var(--cizgi); background: var(--panel2); border-radius: 10px; padding: 10px; font-size: 14px; font-weight: 600; }
+  .panel-alt button.ana-k { background: var(--yesil); border-color: var(--yesil); color: #0b1a12; }
+  .panel-not { font-size: 12px; color: var(--soluk); line-height: 1.5; margin: 8px 0 0; }
+
   #testSonuc { position: fixed; left: 12px; right: 12px; top: calc(var(--ust) + 64px); z-index: 9; padding: 12px; border-radius: 12px; font-size: 14px; display: none; background: var(--panel2); border: 1px solid var(--cizgi); }
 </style>
 </head>
@@ -154,9 +177,14 @@
 
   <div class="ust-bant">
     <div class="marka"><div class="logo"></div><b>Yaş Tahmini</b></div>
+    <div class="ust-dugmeler">
+    <button class="yuvarlak" id="ayarDugme" aria-label="Ayarlar" style="visibility:hidden">
+      <svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+    </button>
     <button class="yuvarlak" id="kameraDegistir" aria-label="Kamerayı değiştir" style="visibility:hidden">
       <svg viewBox="0 0 24 24"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2M14 9v2h-2M10 17v-2h2"/></svg>
     </button>
+    </div>
   </div>
 
   <div class="baslangic" id="baslangic">
@@ -174,6 +202,33 @@
   </div>
 
   <div class="sonuc-alani" id="sonucAlani"></div>
+
+  <div id="ayarPanel">
+    <h3>Ayarlar</h3>
+    <div class="onizleme">
+      <canvas id="onizleme" width="224" height="224"></canvas>
+      <div class="olcumler">
+        Modelin gördüğü görüntü<br>
+        Anlık tahmin: <b id="hamTahmin">-</b><br>
+        Yüz oranı: <b id="yuzOrani">-</b><br>
+        Hesaplama: <b id="hesaplama">-</b>
+      </div>
+    </div>
+    <div class="kaydirici">
+      <label>Kırpma payı <span id="payDeger"></span></label>
+      <input type="range" id="payAyar" min="0.05" max="0.6" step="0.05">
+    </div>
+    <div class="kaydirici">
+      <label>Kutu ölçeği <span id="olcekDeger"></span></label>
+      <input type="range" id="olcekAyar" min="0.8" max="1.6" step="0.05">
+    </div>
+    <label class="secim"><input type="checkbox" id="mesafeAyar"> Mesafe sınırını kullan (dışındayken tahmin yapma)</label>
+    <div class="panel-alt">
+      <button id="varsayilan">Varsayılan</button>
+      <button id="panelKapat" class="ana-k">Tamam</button>
+    </div>
+    <p class="panel-not">Yaşını bildiğin biriyle dene: önizlemede yüz, eğitim verisindeki gibi kareyi çene ile alın arası dolduracak şekilde görünmeli. Ayarlar bu telefonda saklanır.</p>
+  </div>
 </section>
 
 <!-- ===================== MODEL ===================== -->
@@ -255,20 +310,27 @@
 <div id="testSonuc"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/tf-backend-wasm.min.js"></script>
 <script type="module">
 import { FilesetResolver, FaceDetector } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
 // ---------------- Ayarlar ----------------
+const VARSAYILAN = { pay: 0.3, kutuOlcek: 1.15, mesafe: true };
 const AYAR = {
   pay: 0.3,            // masaustundeki gibi yuz kutusunun etrafina eklenen kirpma payi
   kutuOlcek: 1.15,     // MediaPipe kutusu Haar kutusundan dar; egitimdeki kirpmaya yaklastirmak icin
+  mesafe: true,        // uygun mesafe disinda tahmin yapma
   uygunMin: 0.30,      // yuz genisligi / goruntunun kisa kenari: bu araliktaysa tahmin yapilir
-  uygunMax: 0.60,
+  uygunMax: 0.46,      // masaustundeki 220 piksel / 480 sinirinin karsiligi; daha yakin yuzleri model genc tahmin ediyor
   gecmis: 15,          // ortalamasi alinan tahmin sayisi
   minKare: 5,          // sayi gostermeden once beklenen tahmin sayisi
   maksYuz: 2,
   kayipMax: 10,
 };
+// Kullanicinin ayar panelinde sectigi degerler telefonda saklanir
+try { Object.assign(AYAR, JSON.parse(localStorage.getItem("yasAyar") || "{}")); } catch (e) {}
+function ayarKaydet() { try { localStorage.setItem("yasAyar", JSON.stringify({ pay: AYAR.pay, kutuOlcek: AYAR.kutuOlcek, mesafe: AYAR.mesafe })); } catch (e) {} }
+
 const GRUP_MAE = { "0-12": 4.21, "13-19": null, "20-35": 4.54, "36-50": null, "51-65": 10.24, "65+": 12.48 };
 const GRUPLAR = [[12, "0-12"], [19, "13-19"], [35, "20-35"], [50, "36-50"], [65, "51-65"], [200, "65+"]];
 const RENKLER = ["#46c28a", "#5aa9f2"];
@@ -283,7 +345,7 @@ const video = document.createElement("video");
 video.setAttribute("playsinline", ""); video.muted = true; video.autoplay = true;
 
 let model = null, dedektor = null, akis = null, onYuz = true, calisiyor = false;
-let takipler = [], sonrakiId = 1, sonYuzler = [], aktifGrup = null;
+let takipler = [], sonrakiId = 1, sonYuzler = [], aktifGrup = null, sonOran = null;
 
 // ---------------- Menu ----------------
 document.querySelectorAll(".sekmeler button").forEach(b => b.onclick = () => {
@@ -311,11 +373,28 @@ function sessionStorageSet(k, v) { try { sessionStorage.setItem(k, v); } catch (
 // ---------------- Yukleme ----------------
 async function yukle() {
   try {
+    try { tf.wasm.setWasmPaths("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/"); } catch (e) {}
     try { await tf.setBackend("webgl"); } catch (e) { await tf.setBackend("cpu"); }
     await tf.ready();
     model = await tf.loadLayersModel("model/model.json", {
-      onProgress: p => { $("ilerleme").style.width = (p * 80) + "%"; }
+      onProgress: p => { $("ilerleme").style.width = (p * 70) + "%"; }
     });
+    // Bazi iPhone'larda WebGL dusuk hassasiyetle hesapliyor ve tahmin kayiyor.
+    // Sabit test goruntusunun sonucu Python'dakinden sapiyorsa daha hassas arka uca gecilir.
+    $("baslangicYazi").textContent = "Model kontrol ediliyor...";
+    beklenenTest = (await (await fetch("model/test.json")).json()).beklenen;
+    testFarki = Math.abs(testTahmini() - beklenenTest);
+    if (testFarki > 0.3) {
+      for (const arka of ["wasm", "cpu"]) {
+        try {
+          if (!(await tf.setBackend(arka))) continue;
+          await tf.ready();
+          testFarki = Math.abs(testTahmini() - beklenenTest);
+          if (testFarki <= 0.3) break;
+        } catch (e) { console.warn(arka, e); }
+      }
+    }
+    $("ilerleme").style.width = "80%";
     tf.tidy(() => model.predict(tf.zeros([1, 224, 224, 3])));         // isinma
     $("baslangicYazi").textContent = "Yüz bulucu hazırlanıyor...";
     const dosyalar = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
@@ -337,14 +416,20 @@ async function yukle() {
 }
 yukle();
 
-// Python'daki modelle ayni sonucu verdigini kontrol eder (adres sonuna ?test eklenince)
-async function kendiniTestEt() {
-  const { beklenen } = await (await fetch("model/test.json")).json();
+// Python'daki modelle ayni sabit test goruntusu (0-1 araliginda); sonucu test.json'daki degerle karsilastirilir
+let beklenenTest = null, testFarki = null;
+function testTahmini() {
   const veri = new Float32Array(224 * 224 * 3);
   let k = 0;
   for (let i = 0; i < 224; i++) for (let j = 0; j < 224; j++) for (let c = 0; c < 3; c++)
     veri[k++] = 0.5 + 0.5 * Math.sin(0.05 * i + 0.07 * j + 1.3 * c);
-  const sonuc = tf.tidy(() => model.predict(tf.tensor4d(veri, [1, 224, 224, 3]).mul(2).sub(1)).dataSync()[0]);
+  return tf.tidy(() => model.predict(tf.tensor4d(veri, [1, 224, 224, 3]).mul(2).sub(1)).dataSync()[0]);
+}
+
+// Adres sonuna ?test eklenince sonucu ekranda gosterir
+async function kendiniTestEt() {
+  const beklenen = beklenenTest;
+  const sonuc = testTahmini();
   const fark = Math.abs(sonuc - beklenen);
   const kutu = $("testSonuc");
   kutu.style.display = "block";
@@ -375,6 +460,7 @@ $("baslat").onclick = async () => {
   }
   $("baslangic").style.display = "none";
   $("kameraDegistir").style.visibility = "visible";
+  $("ayarDugme").style.visibility = "visible";
   calisiyor = true;
   requestAnimationFrame(dongu);
 };
@@ -426,7 +512,8 @@ function isle(tespitler) {
 
     const yuz = { id: takip.id, cx: kt.cx, cy: kt.cy, k: kt.k };
     const oran = kt.k / kisa;
-    if (oran < AYAR.uygunMin || oran > AYAR.uygunMax) {
+    sonOran = oran;
+    if (AYAR.mesafe && (oran < AYAR.uygunMin || oran > AYAR.uygunMax)) {
       takip.gecmis = [];
       Object.assign(yuz, { durum: oran < AYAR.uygunMin ? "yakin" : "uzak", ilerleme: 0 });
     } else {
@@ -457,11 +544,42 @@ function tahminEt(kt) {
     const o = 224 / s;
     kctx.drawImage(video, x1, y1, x2 - x1, y2 - y1, (x1 - sx) * o, (y1 - sy) * o, (x2 - x1) * o, (y2 - y1) * o);
   }
-  return tf.tidy(() => {
+  const tahmin = tf.tidy(() => {
     const x = tf.browser.fromPixels(kirpTuval).toFloat().div(127.5).sub(1).expandDims(0);
     return model.predict(x).dataSync()[0];
   });
+  if (panelAcik) {
+    $("onizleme").getContext("2d").drawImage(kirpTuval, 0, 0);
+    $("hamTahmin").textContent = tahmin.toFixed(1);
+    $("yuzOrani").textContent = sonOran.toFixed(2) + (AYAR.mesafe ? ` (uygun ${AYAR.uygunMin}–${AYAR.uygunMax})` : "");
+  }
+  return tahmin;
 }
+
+// ---------------- Ayar paneli ----------------
+let panelAcik = false;
+function paneliDoldur() {
+  $("payAyar").value = AYAR.pay; $("payDeger").textContent = AYAR.pay.toFixed(2);
+  $("olcekAyar").value = AYAR.kutuOlcek; $("olcekDeger").textContent = AYAR.kutuOlcek.toFixed(2);
+  $("mesafeAyar").checked = AYAR.mesafe;
+  $("hesaplama").textContent = `${tf.getBackend()} · test farkı ${testFarki === null ? "-" : testFarki.toFixed(3)}`;
+}
+function ayarDegisti() {
+  AYAR.pay = parseFloat($("payAyar").value);
+  AYAR.kutuOlcek = parseFloat($("olcekAyar").value);
+  AYAR.mesafe = $("mesafeAyar").checked;
+  takipler.forEach(t => t.gecmis = []);        // eski ayarla yapilan tahminler ortalamaya karismasin
+  ayarKaydet(); paneliDoldur();
+}
+$("ayarDugme").onclick = () => {
+  panelAcik = !panelAcik;
+  $("ayarPanel").style.display = panelAcik ? "block" : "none";
+  $("sonucAlani").style.visibility = panelAcik ? "hidden" : "visible";
+  paneliDoldur();
+};
+$("panelKapat").onclick = () => { panelAcik = true; $("ayarDugme").onclick(); };
+$("varsayilan").onclick = () => { Object.assign(AYAR, VARSAYILAN); $("payAyar").value = AYAR.pay; $("olcekAyar").value = AYAR.kutuOlcek; $("mesafeAyar").checked = AYAR.mesafe; ayarDegisti(); };
+["payAyar", "olcekAyar", "mesafeAyar"].forEach(id => $(id).addEventListener("input", ayarDegisti));
 
 // ---------------- Cizim ----------------
 function ciz() {
