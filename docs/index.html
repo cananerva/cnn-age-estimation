@@ -217,7 +217,7 @@
   <div class="kart metin">
     <h3>Proje</h3>
     <p>Bir yüz fotoğrafından kişinin yaşını tahmin eden evrişimli sinir ağı (CNN). UTKFace veri setindeki yaklaşık 23 bin yüzle, ImageNet'te önceden eğitilmiş MobileNetV2 üzerinde transfer öğrenme ile eğitildi.</p>
-    <p>Bu sürümde model tamamen telefonda çalışır: yüz masaüstü demodaki gibi Haar cascade ile bulunur, aynı ayarlarla kırpılır ve modele verilir. Sayının zıplamaması için son 15 tahminin ortalaması gösterilir.</p>
+    <p>Bu sürümde model tamamen telefonda çalışır: yüz masaüstü demodaki gibi Haar cascade ile bulunur, dört farklı genişlikte kırpılıp modele verilir ve en yüksek tahmin kullanılır. Sayının zıplamaması için son 15 tahminin ortalaması gösterilir.</p>
   </div>
   <div class="kart">
     <h3>Ekip</h3>
@@ -232,6 +232,7 @@
     <ul class="liste">
       <li>Model ortalama 6 yaş civarında yanılır; 51 yaş üstünde hata artar.</li>
       <li>Karanlık ortam, gözlük ve yan dönüş tahmini etkiler.</li>
+      <li>Başı örtülü kullanıcılarda model yaşı genç tahmin etme eğiliminde; eğitim verisinde bu görünüm çok az. En yüksek tahmini kullanmak bu farkı azaltıyor ama tamamen gidermiyor.</li>
       <li>En iyi sonuç iyi ışıkta ve telefon yüzden uzakta tutulduğunda alınır; yakından çekimde ön kameranın geniş açısı yüzü bozar ve tahmin düşer.</li>
     </ul>
   </div>
@@ -274,7 +275,9 @@ window.addEventListener("unhandledrejection", function (e) { hataGoster(String(e
 // ---------------- Ayarlar (masaustu demodaki app.py ile ayni) ----------------
 const GENISLIK = 640;          // kare 640 piksel genislige indirilir (masaustundeki gibi)
 const AYAR = {
-  pay: 0.3,                    // yuz kutusunun etrafina eklenen kirpma payi (app.py: PAY)
+  // app.py ile ayni: yuz dort farkli kirpma payiyla modele verilir, en yuksek tahmin kullanilir
+  // (basortulu kullanicilarda model sistematik olarak genc tahmin etti; bu yontem farki en cok azaltti)
+  paylar: [0.1, 0.15, 0.2, 0.3],
   mesafe: true,                // uygun mesafe disinda tahmin yapma
   // Uygun mesafe: 640 genislikte yuz genisligi (piksel) bu merkezin etrafindaysa tahmin yapilir.
   // 205 -> 190-220: masaustundeki BANT_MIN/BANT_MAX ile ayni; denemelerde en dogru sonucu veren ayar.
@@ -446,20 +449,26 @@ function yuzleriBul(rgba) {
   return liste.sort((a, b) => b.w * b.h - a.w * a.h).slice(0, AYAR.maksYuz);   // en buyuk yuzler
 }
 
-// app.py yuz_kirp: kenarlara siyah pay ekle, yuz + pay kadar kare kirp, 224x224'e getir
+// app.py yuz_kirp: kenarlara siyah pay ekle, yuz + pay kadar kare kirp, 224x224'e getir.
+// Her kirpma payi icin bir kirpik hazirlanir, hepsi modele tek seferde verilir, en yuksek tahmin alinir.
 function kirpVeTahminEt(rgba, f) {
-  const padX = Math.trunc(f.w * AYAR.pay), padY = Math.trunc(f.h * AYAR.pay);
-  const kenar = Math.max(padX, padY);
-  const genis = new cv.Mat(), kirpik224 = new cv.Mat(), rgb = new cv.Mat();
-  cv.copyMakeBorder(rgba, genis, kenar, kenar, kenar, kenar, cv.BORDER_CONSTANT, new cv.Scalar(0, 0, 0, 255));
-  const x = f.x + kenar, y = f.y + kenar;
-  const bolge = genis.roi(new cv.Rect(x - padX, y - padY, f.w + 2 * padX, f.h + 2 * padY));
-  cv.resize(bolge, kirpik224, new cv.Size(224, 224), 0, 0, cv.INTER_LINEAR);
-  cv.cvtColor(kirpik224, rgb, cv.COLOR_RGBA2RGB);
-  const veri = new Float32Array(rgb.data);                              // 0-255, RGB
-  bolge.delete(); genis.delete(); kirpik224.delete(); rgb.delete();
+  const n = AYAR.paylar.length, boyut = 224 * 224 * 3;
+  const veri = new Float32Array(n * boyut);
+  AYAR.paylar.forEach((pay, i) => {
+    const padX = Math.trunc(f.w * pay), padY = Math.trunc(f.h * pay);
+    const kenar = Math.max(padX, padY);
+    const genis = new cv.Mat(), kirpik224 = new cv.Mat(), rgb = new cv.Mat();
+    cv.copyMakeBorder(rgba, genis, kenar, kenar, kenar, kenar, cv.BORDER_CONSTANT, new cv.Scalar(0, 0, 0, 255));
+    const x = f.x + kenar, y = f.y + kenar;
+    const bolge = genis.roi(new cv.Rect(x - padX, y - padY, f.w + 2 * padX, f.h + 2 * padY));
+    cv.resize(bolge, kirpik224, new cv.Size(224, 224), 0, 0, cv.INTER_LINEAR);
+    cv.cvtColor(kirpik224, rgb, cv.COLOR_RGBA2RGB);
+    veri.set(rgb.data, i * boyut);                                      // 0-255, RGB
+    bolge.delete(); genis.delete(); kirpik224.delete(); rgb.delete();
+  });
   // app.py: /255 ile 0-1; modelin ic on islemesi 0-1 -> -1..1 (donusturulen modelde burada yapiliyor)
-  return tf.tidy(() => model.predict(tf.tensor4d(veri, [1, 224, 224, 3]).div(127.5).sub(1)).dataSync()[0]);
+  const tahminler = tf.tidy(() => Array.from(model.predict(tf.tensor4d(veri, [n, 224, 224, 3]).div(127.5).sub(1)).dataSync()));
+  return Math.max(...tahminler);
 }
 
 // Test icin: bir resimdeki yuzleri bulup tek karelik ham tahminleri dondurur (konsoldan kullanilir)
