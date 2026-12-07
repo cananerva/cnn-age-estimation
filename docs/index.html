@@ -146,6 +146,13 @@
   .ust-dugmeler { display: flex; gap: 8px; }
 
   #testSonuc { position: fixed; left: 12px; right: 12px; top: calc(var(--ust) + 64px); z-index: 9; padding: 12px; border-radius: 12px; font-size: 14px; display: none; background: var(--panel2); border: 1px solid var(--cizgi); }
+  .uye-menu { position: relative; }
+  .uye-menu > summary { list-style: none; cursor: pointer; user-select: none; }
+  .uye-menu > summary::-webkit-details-marker { display: none; }
+  .uye-menu[open] > summary, .uye-menu > summary:hover { border-color: var(--yesil); }
+  .uye-acilir { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; min-width: 150px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--panel2); border: 1px solid var(--cizgi); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+  .uye-acilir a { color: var(--yazi); text-decoration: none; font-size: 13px; padding: 7px 10px; border-radius: 6px; }
+  .uye-acilir a:hover { background: rgba(70,194,138,0.12); color: var(--yesil); }
 </style>
 </head>
 <body>
@@ -217,14 +224,14 @@
   <div class="kart metin">
     <h3>Proje</h3>
     <p>Bir yüz fotoğrafından kişinin yaşını tahmin eden evrişimli sinir ağı (CNN). UTKFace veri setindeki yaklaşık 23 bin yüzle, ImageNet'te önceden eğitilmiş MobileNetV2 üzerinde transfer öğrenme ile eğitildi.</p>
-    <p>Bu sürümde model tamamen telefonda çalışır: yüz masaüstü demodaki gibi Haar cascade ile bulunur, dört farklı genişlikte kırpılıp modele verilir ve en yüksek tahmin kullanılır. Sayının zıplamaması için son 15 tahminin ortalaması gösterilir.</p>
+    <p>Bu sürümde model tamamen telefonda çalışır: yüz masaüstü demodaki gibi Haar cascade ile bulunur, dört farklı genişlikte kırpılıp modele verilir ve dört tahminin ortalaması kullanılır. Sayının zıplamaması için son 15 tahminin ortalaması gösterilir.</p>
   </div>
   <div class="kart">
     <h3>Ekip</h3>
     <div class="ekip">
-      <div class="uye"><span>C</span>Canan Erva Aydın</div>
-      <div class="uye"><span>Z</span>Zeinour Tsitak</div>
-      <div class="uye"><span>S</span>Samira Ece Küçükberber</div>
+      <details class="uye-menu"><summary class="uye"><span>C</span>Canan Erva Aydın</summary><div class="uye-acilir"><a href="https://www.linkedin.com/in/canan-erva-aydin/" target="_blank" rel="noopener">LinkedIn</a><a href="https://github.com/cananerva" target="_blank" rel="noopener">GitHub</a></div></details>
+      <details class="uye-menu"><summary class="uye"><span>Z</span>Zeinour Tsitak</summary><div class="uye-acilir"><a href="https://www.linkedin.com/in/zeinour-tsitak/" target="_blank" rel="noopener">LinkedIn</a><a href="https://github.com/Zeinour" target="_blank" rel="noopener">GitHub</a></div></details>
+      <details class="uye-menu"><summary class="uye"><span>S</span>Samira Ece Küçükberber</summary><div class="uye-acilir"><a href="https://www.linkedin.com/in/samiraece/" target="_blank" rel="noopener">LinkedIn</a><a href="https://github.com/strayri" target="_blank" rel="noopener">GitHub</a></div></details>
     </div>
   </div>
   <div class="kart">
@@ -232,7 +239,7 @@
     <ul class="liste">
       <li>Model ortalama 6 yaş civarında yanılır; 51 yaş üstünde hata artar.</li>
       <li>Karanlık ortam, gözlük ve yan dönüş tahmini etkiler.</li>
-      <li>Başı örtülü kullanıcılarda model yaşı genç tahmin etme eğiliminde; eğitim verisinde bu görünüm çok az. En yüksek tahmini kullanmak bu farkı azaltıyor ama tamamen gidermiyor.</li>
+      <li>Model başı örtülü kullanıcıları genç, sakallı kullanıcıları yaşlı tahmin etme eğiliminde. Sebep eğitim verisi: başörtülü yetişkin yüzü çok az, sakallı yüzler ise çoğunlukla orta yaş ve üstü.</li>
       <li>En iyi sonuç iyi ışıkta ve telefon yüzden uzakta tutulduğunda alınır; yakından çekimde ön kameranın geniş açısı yüzü bozar ve tahmin düşer.</li>
     </ul>
   </div>
@@ -275,8 +282,7 @@ window.addEventListener("unhandledrejection", function (e) { hataGoster(String(e
 // ---------------- Ayarlar (masaustu demodaki app.py ile ayni) ----------------
 const GENISLIK = 640;          // kare 640 piksel genislige indirilir (masaustundeki gibi)
 const AYAR = {
-  // app.py ile ayni: yuz dort farkli kirpma payiyla modele verilir, en yuksek tahmin kullanilir
-  // (basortulu kullanicilarda model sistematik olarak genc tahmin etti; bu yontem farki en cok azaltti)
+  // app.py ile ayni: yuz dort farkli kirpma payiyla modele verilir, dort tahminin ortalamasi kullanilir
   paylar: [0.1, 0.15, 0.2, 0.3],
   mesafe: true,                // uygun mesafe disinda tahmin yapma
   // Uygun mesafe: 640 genislikte yuz genisligi (piksel) bu merkezin etrafindaysa tahmin yapilir.
@@ -450,7 +456,7 @@ function yuzleriBul(rgba) {
 }
 
 // app.py yuz_kirp: kenarlara siyah pay ekle, yuz + pay kadar kare kirp, 224x224'e getir.
-// Her kirpma payi icin bir kirpik hazirlanir, hepsi modele tek seferde verilir, en yuksek tahmin alinir.
+// Her kirpma payi icin bir kirpik hazirlanir, hepsi modele tek seferde verilir, tahminlerin ortalamasi alinir.
 function kirpVeTahminEt(rgba, f) {
   const n = AYAR.paylar.length, boyut = 224 * 224 * 3;
   const veri = new Float32Array(n * boyut);
@@ -468,7 +474,7 @@ function kirpVeTahminEt(rgba, f) {
   });
   // app.py: /255 ile 0-1; modelin ic on islemesi 0-1 -> -1..1 (donusturulen modelde burada yapiliyor)
   const tahminler = tf.tidy(() => Array.from(model.predict(tf.tensor4d(veri, [n, 224, 224, 3]).div(127.5).sub(1)).dataSync()));
-  return Math.max(...tahminler);
+  return tahminler.reduce((a, b) => a + b, 0) / tahminler.length;
 }
 
 // Test icin: bir resimdeki yuzleri bulup tek karelik ham tahminleri dondurur (konsoldan kullanilir)
@@ -620,6 +626,18 @@ document.addEventListener("visibilitychange", async () => {
   if (document.hidden) { if (akis) akis.getTracks().forEach(t => t.stop()); akis = null; }
   else { try { await kameraAc(); } catch (e) {} }
 });
+</script>
+<script>
+/* Ekip menuleri: biri acilinca digerleri kapanir, disari tiklayinca kapanir */
+(function () {
+  var menuler = document.querySelectorAll(".uye-menu");
+  menuler.forEach(function (m) { m.addEventListener("toggle", function () {
+    if (m.open) menuler.forEach(function (x) { if (x !== m) x.open = false; });
+  }); });
+  document.addEventListener("click", function (e) {
+    menuler.forEach(function (m) { if (!m.contains(e.target)) m.open = false; });
+  });
+})();
 </script>
 </body>
 </html>
